@@ -1,0 +1,15 @@
+[Unit]
+Description=Direwolf 1200bd AX.25 Backend (KISS Port 0)
+After=sound.target pi-dualtnc.service
+Requires=pi-dualtnc.service
+
+[Service]
+Type=simple
+User=pi
+Group=audio
+ExecStart=/usr/bin/direwolf -t 0 -c /etc/direwolf-dualtnc.conf
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

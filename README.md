@@ -1,0 +1,105 @@
+# Raspberry Pi Dual-Mode KISS TNC (Modem73 + 1200 bd AX.25)
+
+Dual-port KISS TNC built for a **Raspberry Pi + Masters Communications DRA-45 + Yaesu FT-2600M**, serving a **separate JNOS host** over LAN TCP (`:8000`).
+
+* **KISS Port 0 (`ax1200`)** → Direwolf 1200 bd Bell 202 AFSK (pre-emphasized TX via FT-2600M Pin 9, flat RX via Pin 2 with `E+` twist compensation)
+* **KISS Port 1 (`m73`)** → Modem73 OFDM / ROBUST / MFSK (flat TX via FT-2600M Pin 3, flat RX via Pin 2)
+* **PTT & Half-Duplex Safety** → `pi_dualtnc.py` arbitrates both KISS TX queues and a `rigctld`-compatible PTT proxy (`:4532` → real `rigctld` CM119A GPIO3 on `:4533`), preventing simultaneous TX stomp or premature unkey.
+
+---
+
+## 1. Option B Crossover Cable (DRA-45 DB-9M ↔ FT-2600M DB-9M)
+
+**Do not use a straight-through DB-9 cable.** Both jacks are female and use incompatible pinouts. Build a 5-conductor shielded **DB-9 Male to DB-9 Male** cable:
+
+| Signal | DRA-45 (DB-9F) | Direction | FT-2600M (DB-9F) | Used By / Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **Flat TX (Right)** | **Pin 1** (`R14`) | `───►` | **Pin 3** (9600 TX, ~800 mV) | **Modem73** (pure flat modulator) |
+| **1200 TX (Left)** | **Pin 8** (`R16`) | `───►` | **Pin 9** (1200 TX, ~40 mV) | **Direwolf** (hardware FM pre-emphasis; start `R16` fully CCW!) |
+| **PTT** | **Pin 3** (GPIO3) | `───►` | **Pin 7** (Ext PTT, GND=TX) | Shared via `rigctld` + `pi_dualtnc.py` |
+| **Flat RX (Mono)** | **Pin 5** (`R12`) | `◄───` | **Pin 2** (9600 RX, ~600 mV) | Shared flat RX (`dra45_dsnoop`) |
+| **Ground** | **Pin 6** (GND) | `────` | **Pin 5** (GND) | Tie shield to GND |
+
+> **DRA-45 Jumper Check**
+> * **`H1` & `H2`**: Jumpers installed across the **center two pins** (unless FL-10 filter modules are installed).
+> * **`JU3` (COS) & `JU4` (CTCSS)**: **Remove** so squelch transitions cannot trigger CM119A HID volume-down events.
+> * **L/R Verification**: Verify `Pin 1` (`R14`) vs `Pin 8` (`R16`) Left/Right mapping on your DRA-45 board revision schematic. If reversed, swap the `ttable` rows in `config/asound.conf` instead of re-soldering.
+>
+> **FT-2600M Settings**
+> * Menu **#18 (`PCKT`) → `MIC OFF`** (mutes hand mic on rear PTT).
+> * Enable radio **TOT** (1–3 min) as a hardware failsafe.
+> * Set TX power to **Low/Med (5–25 W)** for continuous OFDM duty cycle.
+
+---
+
+## 2. Raspberry Pi Installation
+
+1. **Install prerequisites:**
+   ```bash
+   sudo apt update
+   sudo apt install -y direwolf hamlib-utils python3 alsa-utils
+   ```
+   Install `modem73` from [RFnexus/modem73](https://github.com/RFnexus/modem73) to `/usr/local/bin/modem73`.
+
+2. **Install udev rule & ALSA split-TX config:**
+   ```bash
+   sudo cp config/99-dra45.rules /etc/udev/rules.d/
+   sudo udevadm control --reload-rules && sudo udevadm trigger
+   sudo usermod -aG audio $USER
+
+   # Check your CM119A card name (`aplay -l`) and update "hw:Device,0" if needed
+   sudo cp config/asound.conf /etc/asound.conf
+   ```
+
+3. **Install daemon & configs:**
+   ```bash
+   sudo install -m 0755 pi_dualtnc.py /usr/local/bin/pi_dualtnc.py
+   sudo cp config/direwolf.conf /etc/direwolf-dualtnc.conf
+   # Edit MYCALL in /etc/direwolf-dualtnc.conf
+   ```
+
+4. **Configure Modem73:**
+   * Audio backend: **ALSA**, device **`dra45_modem73`** (Right TX → Pin 1/`R14`, Flat RX ← Pin 5/`R12`).
+   * KISS TCP port: **`8002`** (`--port 8002`).
+   * PTT: **`rigctl`** pointing to **`127.0.0.1:4532`**, with **CSMA enabled**.
+
+5. **Install & start systemd services** (update `User=pi` in the service files if your Pi username differs):
+   ```bash
+   sudo cp systemd/*.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now rigctld-dra45 pi-dualtnc direwolf-dualtnc modem73-dualtnc
+   ```
+
+---
+
+## 3. Separate JNOS Host Setup
+
+1. Install `socat` on the JNOS Linux host:
+   ```bash
+   sudo apt install -y socat
+   ```
+2. Edit `jnos/jnos-kiss-bridge.service` with your Raspberry Pi's IP address, then install & start it:
+   ```bash
+   sudo cp jnos/jnos-kiss-bridge.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now jnos-kiss-bridge
+   ```
+3. Merge `jnos/autoexec.nos.snippet` into your JNOS `autoexec.nos` (or use the `attach winrpr` lines if your JNOS 2.0 build includes native TCP-KISS).
+
+---
+
+## 4. Potentiometer Calibration (`R12`, `R14`, `R16`)
+
+1. Set ALSA playback to ~65% and capture to ~50% in `alsamixer` (select your DRA-45 with `F6`).
+2. **RX (`R12`)**: Receive a strong 1200 bd packet or open-squelch noise and adjust `R12` until Direwolf reports audio levels around **~50** and Modem73 sits cleanly in the green without clipping.
+3. **Direwolf 1200 bd TX (`R16` → FT-2600M Pin 9)**: Start `R16` **fully counter-clockwise**. Key a Direwolf calibration transmission (`direwolf -x -c /etc/direwolf-dualtnc.conf`) and slowly advance `R16` clockwise while listening on a second receiver/SDR until 1200 bd AFSK reaches ~2.5–3.0 kHz clean deviation.
+4. **Modem73 Flat TX (`R14` → FT-2600M Pin 3)**: Start `R14` low. Transmit a Modem73 test frame and advance `R14` until OFDM deviation stays cleanly linear below the FT-2600M FM limiter.
+
+---
+
+## 5. Verification Tests
+
+Run the local mock integration test suite on any Linux host or Raspberry Pi:
+```bash
+python3 -m unittest discover -v
+```

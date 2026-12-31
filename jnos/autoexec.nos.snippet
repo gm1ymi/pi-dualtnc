@@ -1,0 +1,47 @@
+# =============================================================================
+# JNOS autoexec.nos snippet (running on a SEPARATE host from the Raspberry Pi)
+# =============================================================================
+
+# --- METHOD 1 (Universal across all JNOS versions): via socat /dev/ttyTNC ---
+# Requires jnos-kiss-bridge.service running on the JNOS host pointing to <PI_IP>:8000.
+
+# Port 0 -> Direwolf 1200 bd AX.25 (FT-2600M Pin 9 TX / Pin 2 Flat RX)
+attach asy ttyTNC - ax25 ax1200 4096 256 19200
+
+# Port 1 -> Modem73 High-Speed (FT-2600M Pin 3 Flat TX / Pin 2 Flat RX)
+attach kiss ax1200 1 m73
+
+# --- METHOD 2 (Alternative for JNOS 2.0 compiled with winrpr/TCP-KISS) ---
+# Comment out Method 1 above and uncomment the 3 lines below instead:
+# attach winrpr tnc0 192.168.1.50 8000
+# attach kiss tnc0 0 ax1200
+# attach kiss tnc0 1 m73
+
+pause 2
+
+# -----------------------------------------------------------------------------
+# Port 0: Legacy 1200 bd AX.25 (Direwolf)
+# -----------------------------------------------------------------------------
+ifconfig ax1200 description "FT-2600M 1200bd AX.25 (Direwolf via Pi)"
+ifconfig ax1200 ipaddr 44.x.x.1
+ifconfig ax1200 mtu 256
+ax25 paclen ax1200 236
+ax25 maxframe ax1200 2
+param ax1200 TxDelay 30
+param ax1200 Persist 64
+param ax1200 SlotTime 10
+param ax1200 TxTail 10
+ax25 hport ax1200 on
+
+# -----------------------------------------------------------------------------
+# Port 1: High-Speed Modem73 (OFDM / ROBUST / MFSK)
+# -----------------------------------------------------------------------------
+ifconfig m73 description "FT-2600M Modem73 (Flat Audio via Pi)"
+ifconfig m73 ipaddr 44.x.x.1
+# Match MTU & paclen to your active Modem73 mode's max frame size!
+#   High OFDM modes (~510 B MTU): mtu 256 / paclen 236 (or up to ~480)
+#   Narrow/ROBUST (~170 B MTU):   mtu 160 / paclen 128
+ifconfig m73 mtu 256
+ax25 paclen m73 236
+ax25 maxframe m73 4
+ax25 hport m73 on

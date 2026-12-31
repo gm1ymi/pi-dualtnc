@@ -1,0 +1,27 @@
+[Unit]
+Description=Dual-Port KISS Multiplexer & Half-Duplex PTT Arbiter
+After=network-online.target rigctld-dra45.service
+Requires=rigctld-dra45.service
+
+[Service]
+Type=simple
+User=pi
+Group=audio
+ExecStart=/usr/bin/python3 /usr/local/bin/pi_dualtnc.py \
+    --kiss-listen-host 0.0.0.0 \
+    --kiss-listen-port 8000 \
+    --direwolf-host 127.0.0.1 \
+    --direwolf-port 8001 \
+    --modem73-host 127.0.0.1 \
+    --modem73-port 8002 \
+    --ptt-listen-host 127.0.0.1 \
+    --ptt-listen-port 4532 \
+    --rigctld-host 127.0.0.1 \
+    --rigctld-port 4533 \
+    --tx-guard 0.30 \
+    --tot 45
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
