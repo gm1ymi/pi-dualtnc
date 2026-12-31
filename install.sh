@@ -285,12 +285,12 @@ pi-dualtnc installation complete!
   ALSA Card:      hw:${ALSA_CARD},0  (devices: dra45_direwolf, dra45_modem73)
   DRA-45 PTT:     $(ls -l /dev/dra45-ptt 2>/dev/null || echo "/dev/dra45-ptt not detected yet (plug in DRA-45)")
   Modem73 binary: ${MODEM73_BIN}
-  JNOS KISS TCP:  ${PI_IP}:8000  (Port 0 = Direwolf 1200bd, Port 1 = Modem73)
+  JNOS KISS TCP:  ${PI_IP}:8001  (Port 0 = Direwolf 1200bd, Port 1 = Modem73)
 
 Remaining one-time steps:
   1. Configure Modem73 audio & PTT as '${TARGET_USER}' (one-time TUI setup):
        sudo systemctl stop modem73-dualtnc
-       modem73 --port 8002 --audio-backend alsa
+       modem73 --port 8102 --audio-backend alsa
      Inside Modem73 [CONFIG]:
        - Input & Output audio device: dra45_modem73
        - PTT: rigctl -> 127.0.0.1:4532
@@ -304,7 +304,7 @@ Remaining one-time steps:
        - R14: Modem73 flat TX (FT-2600M Pin 3)
 
   3. On your separate JNOS host, install socat + jnos/jnos-kiss-bridge.service
-     pointed at TCP:${PI_IP}:8000 (creates /dev/ttyTNC), then merge
+     pointed at TCP:${PI_IP}:8001 (creates /dev/ttyTNC), then merge
      jnos/autoexec.nos.snippet into autoexec.nos:
        attach asy ttyTNC - ax25 ax1200 4096 256 19200
        attach kiss ax1200 1 m73

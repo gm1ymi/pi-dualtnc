@@ -1,9 +1,9 @@
 # Raspberry Pi Dual-Mode KISS TNC (Modem73 + 1200 bd AX.25)
 
-Dual-port KISS TNC built for a **Raspberry Pi + Masters Communications DRA-45 + Yaesu FT-2600M**, serving a **separate JNOS host** over LAN TCP (`:8000`).
+Dual-port KISS TNC built for a **Raspberry Pi + Masters Communications DRA-45 + Yaesu FT-2600M**, serving a **separate JNOS host** over standard TCP-KISS (`:8001`).
 
-* **KISS Port 0 (`ax1200`)** → Direwolf 1200 bd Bell 202 AFSK (pre-emphasized TX via FT-2600M Pin 9, flat RX via Pin 2 with `E+` twist compensation)
-* **KISS Port 1 (`m73`)** → Modem73 OFDM / ROBUST / MFSK (flat TX via FT-2600M Pin 3, flat RX via Pin 2)
+* **KISS Port 0 (`ax1200`)** → Direwolf 1200 bd Bell 202 AFSK (internal `127.0.0.1:8101`; pre-emphasized TX via FT-2600M Pin 9, flat RX via Pin 2 with `E+` twist compensation)
+* **KISS Port 1 (`m73`)** → Modem73 OFDM / ROBUST / MFSK (internal `127.0.0.1:8102`; flat TX via FT-2600M Pin 3, flat RX via Pin 2)
 * **PTT & Half-Duplex Safety** → `pi_dualtnc.py` arbitrates both KISS TX queues and a `rigctld`-compatible PTT proxy (`:4532` → real `rigctld` CM119A GPIO3 on `:4533`), preventing simultaneous TX stomp or premature unkey.
 
 ---
@@ -53,7 +53,7 @@ Useful installer flags:
 After `install.sh` finishes, perform the one-time Modem73 config setup:
 ```bash
 sudo systemctl stop modem73-dualtnc
-modem73 --port 8002 --audio-backend alsa
+modem73 --port 8102 --audio-backend alsa
 # Inside [CONFIG]:
 #   - Audio In / Out: dra45_modem73
 #   - PTT: rigctl -> 127.0.0.1:4532
@@ -89,7 +89,7 @@ sudo systemctl start modem73-dualtnc
 
 4. **Configure Modem73:**
    * Audio backend: **ALSA**, device **`dra45_modem73`** (Right TX → Pin 1/`R14`, Flat RX ← Pin 5/`R12`).
-   * KISS TCP port: **`8002`** (`--port 8002`).
+   * Internal KISS TCP port: **`8102`** (`--port 8102`).
    * PTT: **`rigctl`** pointing to **`127.0.0.1:4532`**, with **CSMA enabled**.
 
 5. **Install & start systemd services** (update `User=pi` in the service files if your Pi username differs):
@@ -103,7 +103,7 @@ sudo systemctl start modem73-dualtnc
 
 ## 3. Separate JNOS Host Setup (`socat` PTY Bridge)
 
-Use `socat` to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8000`) to a local pseudo-terminal (`/dev/ttyTNC`) on the JNOS host, then attach both ports with JNOS's classic multi-port `asy` + `kiss` drivers (avoiding the JNOS `winrpr` single-connection limitation):
+Use `socat` to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8001`) to a local pseudo-terminal (`/dev/ttyTNC`) on the JNOS host, then attach both ports with JNOS's classic multi-port `asy` + `kiss` drivers (avoiding the JNOS `winrpr` single-connection limitation):
 
 1. Install `socat` on the JNOS Linux host:
    ```bash

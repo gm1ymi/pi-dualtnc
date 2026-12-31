@@ -1,10 +1,10 @@
 # =============================================================================
 # JNOS autoexec.nos snippet (running on a SEPARATE host from the Raspberry Pi)
-# Uses socat PTY (/dev/ttyTNC) -> Pi TCP :8000 + JNOS native multi-port KISS
+# Uses socat PTY (/dev/ttyTNC) -> Pi TCP :8001 + JNOS native multi-port KISS
 # (Avoids the JNOS winrpr single-connection limitation)
 # =============================================================================
 
-# Requires jnos-kiss-bridge.service running on the JNOS host pointing to <PI_IP>:8000.
+# Requires jnos-kiss-bridge.service running on the JNOS host pointing to <PI_IP>:8001.
 
 # Port 0 -> Direwolf 1200 bd AX.25 (FT-2600M Pin 9 TX / Pin 2 Flat RX)
 attach asy ttyTNC - ax25 ax1200 4096 256 19200

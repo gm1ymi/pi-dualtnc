@@ -9,11 +9,11 @@ User=pi
 Group=audio
 ExecStart=/usr/bin/python3 /usr/local/bin/pi_dualtnc.py \
     --kiss-listen-host 0.0.0.0 \
-    --kiss-listen-port 8000 \
+    --kiss-listen-port 8001 \
     --direwolf-host 127.0.0.1 \
-    --direwolf-port 8001 \
+    --direwolf-port 8101 \
     --modem73-host 127.0.0.1 \
-    --modem73-port 8002 \
+    --modem73-port 8102 \
     --ptt-listen-host 127.0.0.1 \
     --ptt-listen-port 4532 \
     --rigctld-host 127.0.0.1 \

@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 # Replace 192.168.1.50 with your Raspberry Pi's IP address.
 # Creates /dev/ttyTNC for JNOS `attach asy ttyTNC ...` + `attach kiss ...`
-ExecStart=/usr/bin/socat -d -d PTY,link=/dev/ttyTNC,raw,echo=0,mode=0660,group=dialout TCP:192.168.1.50:8000,keepalive,keepidle=15,keepintvl=5,keepcnt=3
+ExecStart=/usr/bin/socat -d -d PTY,link=/dev/ttyTNC,raw,echo=0,mode=0660,group=dialout TCP:192.168.1.50:8001,keepalive,keepidle=15,keepintvl=5,keepcnt=3
 Restart=always
 RestartSec=3
 

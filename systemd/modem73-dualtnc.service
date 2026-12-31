@@ -8,10 +8,10 @@ Type=simple
 User=pi
 Group=audio
 # Adjust binary path and flags to match your installed modem73 release:
-# - KISS TCP port 8002 (avoiding Direwolf's 8001)
+# - Internal KISS TCP port 8102 (exposed by pi_dualtnc.py as KISS Port 1 on :8001)
 # - ALSA audio device `dra45_modem73` (Right TX -> FT-2600M Pin 3, Flat RX <- Pin 2)
 # - PTT configured inside modem73 as rigctl -> 127.0.0.1:4532 with CSMA enabled
-ExecStart=/usr/local/bin/modem73 --headless --port 8002 --audio-backend alsa
+ExecStart=/usr/local/bin/modem73 --headless --port 8102 --audio-backend alsa
 Restart=always
 RestartSec=3
 

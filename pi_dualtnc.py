@@ -4,10 +4,10 @@ pi_dualtnc.py - Dual-Port KISS Multiplexer & Half-Duplex PTT Arbiter
 
 Allows Direwolf (1200 bd AX.25) and Modem73 (OFDM/RDM/MFSK) to share one
 half-duplex transceiver (Yaesu FT-2600M + Masters Communications DRA-45)
-and presents a single standard multi-port KISS TNC over TCP to a separate
-JNOS host:
-  - KISS Port 0 (0x00) <-> Direwolf (default 127.0.0.1:8001)
-  - KISS Port 1 (0x10) <-> Modem73  (default 127.0.0.1:8002)
+and presents a single standard multi-port KISS TNC over TCP (port 8001) to a
+separate JNOS host:
+  - KISS Port 0 (0x00) <-> Direwolf (default 127.0.0.1:8101)
+  - KISS Port 1 (0x10) <-> Modem73  (default 127.0.0.1:8102)
 
 PTT Arbitration:
   - Listens on 127.0.0.1:4532 as a rigctld-compatible proxy for both modems.
@@ -680,11 +680,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         description="Dual-Port KISS Multiplexer & Half-Duplex PTT Arbiter"
     )
     p.add_argument("--kiss-listen-host", default="0.0.0.0")
-    p.add_argument("--kiss-listen-port", type=int, default=8000)
+    p.add_argument("--kiss-listen-port", type=int, default=8001)
     p.add_argument("--direwolf-host", default="127.0.0.1")
-    p.add_argument("--direwolf-port", type=int, default=8001)
+    p.add_argument("--direwolf-port", type=int, default=8101)
     p.add_argument("--modem73-host", default="127.0.0.1")
-    p.add_argument("--modem73-port", type=int, default=8002)
+    p.add_argument("--modem73-port", type=int, default=8102)
     p.add_argument(
         "--forward-m73-params",
         action="store_true",
