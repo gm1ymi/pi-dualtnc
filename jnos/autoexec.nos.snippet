@@ -1,21 +1,16 @@
 # =============================================================================
-# JNOS autoexec.nos snippet (running on a SEPARATE host from the Raspberry Pi)
+# JNOS 2.0 autoexec.nos snippet (running on a SEPARATE host from the Raspberry Pi)
+# Connects directly over LAN using JNOS's native TCP-KISS (winrpr) driver
 # =============================================================================
 
-# --- METHOD 1 (Universal across all JNOS versions): via socat /dev/ttyTNC ---
-# Requires jnos-kiss-bridge.service running on the JNOS host pointing to <PI_IP>:8000.
+# Replace 192.168.1.50 with your Raspberry Pi's IP address
+attach winrpr tnc0 192.168.1.50 8000
 
-# Port 0 -> Direwolf 1200 bd AX.25 (FT-2600M Pin 9 TX / Pin 2 Flat RX)
-attach asy ttyTNC - ax25 ax1200 4096 256 19200
-
-# Port 1 -> Modem73 High-Speed (FT-2600M Pin 3 Flat TX / Pin 2 Flat RX)
-attach kiss ax1200 1 m73
-
-# --- METHOD 2 (Alternative for JNOS 2.0 compiled with winrpr/TCP-KISS) ---
-# Comment out Method 1 above and uncomment the 3 lines below instead:
-# attach winrpr tnc0 192.168.1.50 8000
-# attach kiss tnc0 0 ax1200
-# attach kiss tnc0 1 m73
+# Map multi-port KISS sub-ports from the shared TCP stream:
+#   Port 0 -> Direwolf 1200 bd AX.25 (FT-2600M Pin 9 TX / Pin 2 Flat RX)
+#   Port 1 -> Modem73 High-Speed     (FT-2600M Pin 3 Flat TX / Pin 2 Flat RX)
+attach kiss tnc0 0 ax1200
+attach kiss tnc0 1 m73
 
 pause 2
 
