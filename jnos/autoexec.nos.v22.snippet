@@ -1,0 +1,54 @@
+# =============================================================================
+# JNOS autoexec.nos snippet — AX.25 v2.2 OPTIMIZED (Separate JNOS Host)
+# =============================================================================
+# DISCLAIMER: These settings have NOT been tested on-air yet and are
+# specifically optimized for JNOS AX.25 v2.2 (modulo-128 extended windows and
+# XID-negotiated I-fields > 256 bytes) paired with Modem73 512-byte OFDM frames.
+# Verify your JNOS build's max `asy` baud rate (115200 vs 57600/38400) and
+# AX.25 v2.2 command syntax before deploying.
+#
+# For standard AX.25 v2.0, use `jnos/autoexec.nos.v20.snippet` instead.
+# =============================================================================
+
+# Requires jnos-kiss-bridge.service running on the JNOS host pointing to <PI_IP>:8001.
+
+# Shared PTY ring buffer raised to 16384 B and base MTU raised to 512 B so the
+# shared `asy` KISS deframer does not truncate incoming 512 B Modem73 frames.
+# (If your JNOS build caps serial speed below 115200, use 57600 or 38400.)
+attach asy ttyTNC - ax25 ax1200 16384 512 115200
+
+# Port 1 -> Modem73 High-Speed (FT-2600M Pin 3 Flat TX / Pin 2 Flat RX)
+attach kiss ax1200 1 m73
+
+pause 2
+
+# -----------------------------------------------------------------------------
+# Port 0: 1200 bd AX.25 (Direwolf — clamped to 256 B for v2.0/v2.2 VHF compat)
+# -----------------------------------------------------------------------------
+ifconfig ax1200 description "FT-2600M 1200bd AX.25 (Direwolf via Pi)"
+ifconfig ax1200 ipaddr 44.x.x.1
+ifconfig ax1200 mtu 256
+ifconfig ax1200 ax25 paclen 236
+ifconfig ax1200 ax25 maxframe 4
+param ax1200 TxDelay 30
+param ax1200 Persist 64
+param ax1200 SlotTime 10
+param ax1200 TxTail 10
+ax25 hport ax1200 on
+
+# -----------------------------------------------------------------------------
+# Port 1: High-Speed Modem73 — AX.25 v2.2 (512 B normal OFDM frames)
+# -----------------------------------------------------------------------------
+ifconfig m73 description "FT-2600M Modem73 AX.25 v2.2 (Flat Audio via Pi)"
+ifconfig m73 ipaddr 44.x.x.1
+# Modem73 normal OFDM payload = 512 B; minus ~17 B AX.25 v2.2 header (more with
+# digipeaters) leaves ~480 B safe I-field per single OFDM frame.
+# (If using Modem73 narrow/ROBUST ~170 B modes, lower to mtu 160 / paclen 128.)
+ifconfig m73 mtu 480
+ifconfig m73 ax25 paclen 480
+# Keep maxframe moderate (4-8) on half-duplex FM so bursts stay well below 45s TOT
+ifconfig m73 ax25 maxframe 6
+# Modem73 QPSK 1/2 frame duration is ~2.6 s; allow >=10-15 s initial RTT
+# so JNOS does not prematurely retransmit while the remote ACK is on the air.
+ifconfig m73 ax25 irtt 12000
+ax25 hport m73 on

@@ -298,10 +298,9 @@ Remaining steps:
        - R14: Modem73 flat TX (FT-2600M Pin 3)
 
   3. On your separate JNOS host, install socat + jnos/jnos-kiss-bridge.service
-     pointed at TCP:${PI_IP}:8001 (creates /dev/ttyTNC), then merge
-     jnos/autoexec.nos.snippet into autoexec.nos:
-       attach asy ttyTNC - ax25 ax1200 4096 256 19200
-       attach kiss ax1200 1 m73
+     pointed at TCP:${PI_IP}:8001 (creates /dev/ttyTNC), then merge one of:
+       - jnos/autoexec.nos.v20.snippet  (standard AX.25 v2.0)
+       - jnos/autoexec.nos.v22.snippet  (AX.25 v2.2 optimized - untested)
 
   4. Check service logs anytime with:
        journalctl -u rigctld-dra45 -u pi-dualtnc -u direwolf-dualtnc -u modem73-dualtnc -f

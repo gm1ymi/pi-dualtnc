@@ -1,5 +1,5 @@
 # =============================================================================
-# JNOS autoexec.nos snippet (running on a SEPARATE host from the Raspberry Pi)
+# JNOS autoexec.nos snippet — AX.25 v2.0 ONLY (Separate JNOS Host)
 # Uses socat PTY (/dev/ttyTNC) -> Pi TCP :8001 + JNOS native multi-port KISS
 # (Avoids the JNOS winrpr single-connection limitation)
 # =============================================================================
@@ -15,13 +15,13 @@ attach kiss ax1200 1 m73
 pause 2
 
 # -----------------------------------------------------------------------------
-# Port 0: Legacy 1200 bd AX.25 (Direwolf)
+# Port 0: Legacy 1200 bd AX.25 v2.0 (Direwolf)
 # -----------------------------------------------------------------------------
-ifconfig ax1200 description "FT-2600M 1200bd AX.25 (Direwolf via Pi)"
+ifconfig ax1200 description "FT-2600M 1200bd AX.25 v2.0 (Direwolf via Pi)"
 ifconfig ax1200 ipaddr 44.x.x.1
 ifconfig ax1200 mtu 256
-ax25 paclen ax1200 236
-ax25 maxframe ax1200 2
+ifconfig ax1200 ax25 paclen 236
+ifconfig ax1200 ax25 maxframe 2
 param ax1200 TxDelay 30
 param ax1200 Persist 64
 param ax1200 SlotTime 10
@@ -29,14 +29,17 @@ param ax1200 TxTail 10
 ax25 hport ax1200 on
 
 # -----------------------------------------------------------------------------
-# Port 1: High-Speed Modem73 (OFDM / ROBUST / MFSK)
+# Port 1: Modem73 over AX.25 v2.0 (OFDM / ROBUST / MFSK)
 # -----------------------------------------------------------------------------
-ifconfig m73 description "FT-2600M Modem73 (Flat Audio via Pi)"
+ifconfig m73 description "FT-2600M Modem73 AX.25 v2.0 (Flat Audio via Pi)"
 ifconfig m73 ipaddr 44.x.x.1
-# Match MTU & paclen to your active Modem73 mode's max frame size!
-#   High OFDM modes (~510 B MTU): mtu 256 / paclen 236 (or up to ~480)
-#   Narrow/ROBUST (~170 B MTU):   mtu 160 / paclen 128
+# Match MTU & paclen to your active Modem73 mode's max frame size:
+#   Normal OFDM (~512 B): mtu 256 / paclen 236 (v2.0 max I-field is 256 B)
+#   Narrow/ROBUST (~170 B): mtu 160 / paclen 128
 ifconfig m73 mtu 256
-ax25 paclen m73 236
-ax25 maxframe m73 4
+ifconfig m73 ax25 paclen 236
+ifconfig m73 ax25 maxframe 4
+# Modem73 QPSK 1/2 frame duration is ~2.6 s; allow >=10-12 s initial RTT
+# so JNOS does not retransmit before the remote station's ACK completes.
+ifconfig m73 ax25 irtt 12000
 ax25 hport m73 on

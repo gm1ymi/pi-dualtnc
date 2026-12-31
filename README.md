@@ -108,11 +108,19 @@ Use `socat` to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8001`) to 
    sudo systemctl daemon-reload
    sudo systemctl enable --now jnos-kiss-bridge
    ```
-3. Merge `jnos/autoexec.nos.snippet` into your JNOS `autoexec.nos`:
-   ```text
-   attach asy ttyTNC - ax25 ax1200 4096 256 19200
-   attach kiss ax1200 1 m73
-   ```
+3. Merge **one** of the two JNOS `autoexec.nos` snippets into your JNOS configuration:
+   * **AX.25 v2.0 (standard / conservative):** `jnos/autoexec.nos.v20.snippet`
+     ```text
+     attach asy ttyTNC - ax25 ax1200 4096 256 19200
+     attach kiss ax1200 1 m73
+     ```
+   * **AX.25 v2.2 (optimized for >256 B I-fields & larger windows):** `jnos/autoexec.nos.v22.snippet`
+     > **Disclaimer:** The AX.25 v2.2 settings in `jnos/autoexec.nos.v22.snippet` have **not been tested on-air yet** and are specifically optimized for JNOS AX.25 v2.2 paired with Modem73's 512-byte OFDM frames.
+     ```text
+     attach asy ttyTNC - ax25 ax1200 16384 512 115200
+     attach kiss ax1200 1 m73
+     ```
+     *(Uses a larger shared PTY buffer and 512 B base MTU so `m73` can carry 480 B AX.25 v2.2 I-fields while clamping `ax1200` to `mtu 256` / `paclen 236` and setting `irtt 12000` ms on `m73` for OFDM frame turnaround.)*
 
 ### Optional: Restrict TCP-KISS Port `8001` to Your JNOS Host (`ufw`)
 By default `pi-dualtnc` listens on `0.0.0.0:8001` while all internal backend ports (`8101`, `8102`, `8073`, `4532`, `4533`) stay bound to `127.0.0.1`. To restrict port `8001` on the Raspberry Pi so **only** your JNOS host can connect (replace `<JNOS_IP>` with your JNOS machine's LAN or VPN/Tailscale IP):
