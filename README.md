@@ -114,6 +114,20 @@ Use `socat` to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8001`) to 
    attach kiss ax1200 1 m73
    ```
 
+### Optional: Restrict TCP-KISS Port `8001` to Your JNOS Host (`ufw`)
+By default `pi-dualtnc` listens on `0.0.0.0:8001` while all internal backend ports (`8101`, `8102`, `8073`, `4532`, `4533`) stay bound to `127.0.0.1`. To restrict port `8001` on the Raspberry Pi so **only** your JNOS host can connect (replace `<JNOS_IP>` with your JNOS machine's LAN or VPN/Tailscale IP):
+
+```bash
+sudo apt install -y ufw
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow ssh
+sudo ufw allow from <JNOS_IP> to any port 8001 proto tcp
+sudo ufw enable
+sudo ufw status verbose
+```
+*(Always allow `ssh` before running `ufw enable` on a headless Pi.)*
+
 ---
 
 ## 4. Potentiometer Calibration (`R12`, `R14`, `R16`)
