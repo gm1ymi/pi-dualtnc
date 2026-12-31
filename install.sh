@@ -303,11 +303,11 @@ Remaining one-time steps:
        - R16: Direwolf 1200bd TX (FT-2600M Pin 9 - start fully CCW!)
        - R14: Modem73 flat TX (FT-2600M Pin 3)
 
-  3. On your separate JNOS 2.0 host, add jnos/autoexec.nos.snippet to
-     autoexec.nos using native TCP-KISS (winrpr):
-       attach winrpr tnc0 ${PI_IP} 8000
-       attach kiss tnc0 0 ax1200
-       attach kiss tnc0 1 m73
+  3. On your separate JNOS host, install socat + jnos/jnos-kiss-bridge.service
+     pointed at TCP:${PI_IP}:8000 (creates /dev/ttyTNC), then merge
+     jnos/autoexec.nos.snippet into autoexec.nos:
+       attach asy ttyTNC - ax25 ax1200 4096 256 19200
+       attach kiss ax1200 1 m73
 
   4. Check service logs anytime with:
        journalctl -u rigctld-dra45 -u pi-dualtnc -u direwolf-dualtnc -u modem73-dualtnc -f

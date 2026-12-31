@@ -101,17 +101,25 @@ sudo systemctl start modem73-dualtnc
 
 ---
 
-## 3. Separate JNOS Host Setup (Native TCP-KISS / `winrpr`)
+## 3. Separate JNOS Host Setup (`socat` PTY Bridge)
 
-No `socat` or virtual serial bridge is required. Merge `jnos/autoexec.nos.snippet` into your JNOS 2.0 `autoexec.nos` and replace `192.168.1.50` with your Raspberry Pi's IP address:
+Use `socat` to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8000`) to a local pseudo-terminal (`/dev/ttyTNC`) on the JNOS host, then attach both ports with JNOS's classic multi-port `asy` + `kiss` drivers (avoiding the JNOS `winrpr` single-connection limitation):
 
-```text
-attach winrpr tnc0 192.168.1.50 8000
-attach kiss tnc0 0 ax1200
-attach kiss tnc0 1 m73
-```
-
-See `jnos/autoexec.nos.snippet` for the full `ifconfig`, `ax25 paclen`, `ax25 maxframe`, and `param` settings for both ports.
+1. Install `socat` on the JNOS Linux host:
+   ```bash
+   sudo apt install -y socat
+   ```
+2. Edit `jnos/jnos-kiss-bridge.service` and replace `192.168.1.50` with your Raspberry Pi's IP address, then install and start it:
+   ```bash
+   sudo cp jnos/jnos-kiss-bridge.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now jnos-kiss-bridge
+   ```
+3. Merge `jnos/autoexec.nos.snippet` into your JNOS `autoexec.nos`:
+   ```text
+   attach asy ttyTNC - ax25 ax1200 4096 256 19200
+   attach kiss ax1200 1 m73
+   ```
 
 ---
 
