@@ -34,6 +34,35 @@ Dual-port KISS TNC built for a **Raspberry Pi + Masters Communications DRA-45 + 
 
 ## 2. Raspberry Pi Installation
 
+### Automated Install (Recommended)
+Run the installer script on your Raspberry Pi to install **Direwolf**, **Hamlib (`rigctld`)**, **Modem73** (latest `.deb` release for your Pi architecture, with automatic source-build fallback), the DRA-45 `udev` rule, Option B `/etc/asound.conf`, `pi_dualtnc.py`, `/etc/direwolf-dualtnc.conf`, and all four `systemd` services:
+
+```bash
+git clone https://github.com/gm1ymi/pi-dualtnc.git
+cd pi-dualtnc
+sudo ./install.sh --callsign YOURCALL-1
+```
+
+Useful installer flags:
+* `--user <username>` — override the Linux user that runs the services (defaults to `$SUDO_USER`)
+* `--alsa-card <name>` — override auto-detected DRA-45 ALSA card name (see `aplay -l`)
+* `--modem73-from-source` — force compiling Modem73 from GitHub source
+* `--force-config` — overwrite existing `/etc/asound.conf` and `/etc/direwolf-dualtnc.conf` (creating timestamped backups)
+* `--skip-start` — enable services without starting them immediately
+
+After `install.sh` finishes, perform the one-time Modem73 config setup:
+```bash
+sudo systemctl stop modem73-dualtnc
+modem73 --port 8002 --audio-backend alsa
+# Inside [CONFIG]:
+#   - Audio In / Out: dra45_modem73
+#   - PTT: rigctl -> 127.0.0.1:4532
+#   - CSMA: Enabled
+# Save & quit, then:
+sudo systemctl start modem73-dualtnc
+```
+
+### Manual Install (Alternative)
 1. **Install prerequisites:**
    ```bash
    sudo apt update
