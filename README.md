@@ -50,16 +50,9 @@ Useful installer flags:
 * `--force-config` — overwrite existing `/etc/asound.conf` and `/etc/direwolf-dualtnc.conf` (creating timestamped backups)
 * `--skip-start` — enable services without starting them immediately
 
-After `install.sh` finishes, perform the one-time Modem73 config setup:
+Modem73 is automatically configured via CLI flags in `modem73-dualtnc.service` (`--audio-backend alsa -d dra45_modem73 --rigctl 127.0.0.1:4532 --csma-band vhf --frame-auto`). You can attach the live TUI to the running service at any time without stopping it:
 ```bash
-sudo systemctl stop modem73-dualtnc
-modem73 --port 8102 --audio-backend alsa
-# Inside [CONFIG]:
-#   - Audio In / Out: dra45_modem73
-#   - PTT: rigctl -> 127.0.0.1:4532
-#   - CSMA: Enabled
-# Save & quit, then:
-sudo systemctl start modem73-dualtnc
+modem73 -A
 ```
 
 ### Manual Install (Alternative)

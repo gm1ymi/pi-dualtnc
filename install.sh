@@ -248,6 +248,7 @@ install_unit() {
         -e "s|/usr/bin/rigctld|${RIGCTLD_BIN}|g" \
         -e "s|/usr/bin/direwolf|${DIREWOLF_BIN}|g" \
         -e "s|/usr/local/bin/modem73|${MODEM73_BIN}|g" \
+        -e "s|-c N0CALL|-c ${CALLSIGN}|g" \
         "${src}" > "${dst}"
     chmod 0644 "${dst}"
 }
@@ -287,16 +288,9 @@ pi-dualtnc installation complete!
   Modem73 binary: ${MODEM73_BIN}
   JNOS KISS TCP:  ${PI_IP}:8001  (Port 0 = Direwolf 1200bd, Port 1 = Modem73)
 
-Remaining one-time steps:
-  1. Configure Modem73 audio & PTT as '${TARGET_USER}' (one-time TUI setup):
-       sudo systemctl stop modem73-dualtnc
-       modem73 --port 8102 --audio-backend alsa
-     Inside Modem73 [CONFIG]:
-       - Input & Output audio device: dra45_modem73
-       - PTT: rigctl -> 127.0.0.1:4532
-       - CSMA: Enabled
-     Save & exit, then start the service:
-       sudo systemctl start modem73-dualtnc
+Remaining steps:
+  1. Monitor Modem73 live anytime (attaches TUI to the running service):
+       modem73 -A
 
   2. Calibrate DRA-45 pots (see README.md):
        - R12: Shared flat RX (FT-2600M Pin 2)

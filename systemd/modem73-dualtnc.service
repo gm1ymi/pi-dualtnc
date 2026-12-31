@@ -7,11 +7,20 @@ Requires=pi-dualtnc.service
 Type=simple
 User=pi
 Group=audio
-# Adjust binary path and flags to match your installed modem73 release:
 # - Internal KISS TCP port 8102 (exposed by pi_dualtnc.py as KISS Port 1 on :8001)
 # - ALSA audio device `dra45_modem73` (Right TX -> FT-2600M Pin 3, Flat RX <- Pin 2)
-# - PTT configured inside modem73 as rigctl -> 127.0.0.1:4532 with CSMA enabled
-ExecStart=/usr/local/bin/modem73 --headless --port 8102 --audio-backend alsa
+# - PTT via pi_dualtnc.py rigctld arbiter on 127.0.0.1:4532 with VHF CSMA
+# Attach live TUI anytime with: modem73 -A
+ExecStart=/usr/local/bin/modem73 \
+    --headless \
+    --port 8102 \
+    --bind 127.0.0.1 \
+    --audio-backend alsa \
+    -d dra45_modem73 \
+    -c N0CALL \
+    --rigctl 127.0.0.1:4532 \
+    --csma-band vhf \
+    --frame-auto
 Restart=always
 RestartSec=3
 
