@@ -66,7 +66,7 @@ sudo systemctl start modem73-dualtnc
 1. **Install prerequisites:**
    ```bash
    sudo apt update
-   sudo apt install -y direwolf hamlib-utils python3 alsa-utils
+   sudo apt install -y direwolf libhamlib-utils python3 alsa-utils
    ```
    Install `modem73` from [RFnexus/modem73](https://github.com/RFnexus/modem73) to `/usr/local/bin/modem73`.
 

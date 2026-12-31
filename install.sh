@@ -86,7 +86,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y \
     direwolf \
-    hamlib-utils \
+    libhamlib-utils \
     python3 \
     alsa-utils \
     curl \
