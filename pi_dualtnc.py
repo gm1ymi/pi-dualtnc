@@ -93,38 +93,38 @@ class KissStreamParser:
         return frames
 
 
-def parse_ptt_command(line: str) -> Tuple[str, Optional[int]]:
+def parse_ptt_command(line: str) -> Tuple[str, Optional[int], bool]:
     """
     Identify Hamlib rigctld PTT commands.
-    Returns:
-      ("get_ptt", None)   for `t` or `\\get_ptt`
-      ("set_ptt", 0|1)    for `T <val>`, `T <vfo> <val>`, `\\set_ptt ...`
-      ("other", None)     for all other rigctld commands
+    Returns (kind, value, extended):
+      ("get_ptt", None, ext)   for `t`, `+t`, `\\get_ptt`, `+\\get_ptt`
+      ("set_ptt", 0|1, ext)    for `T <val>`, `+T <val>`, `T <vfo> <val>`, `\\set_ptt ...`
+      ("other", None, ext)     for all other rigctld commands
     """
     stripped = line.strip()
     if not stripped:
-        return ("other", None)
+        return ("other", None, False)
 
-    # Strip optional extended-response prefix character (e.g., "+T 1")
+    extended = stripped[0] == "+"
     core = stripped[1:].strip() if stripped[0] in "+;," else stripped
     parts = core.split()
     if not parts:
-        return ("other", None)
+        return ("other", None, extended)
 
     cmd = parts[0]
     if cmd in ("t", "\\get_ptt"):
-        return ("get_ptt", None)
+        return ("get_ptt", None, extended)
 
     if cmd in ("T", "\\set_ptt") and len(parts) >= 2:
         # Handle both "T 1" and VFO-prefixed "T VFOA 1"
         val_tok = parts[-1]
         try:
             val = int(val_tok)
-            return ("set_ptt", 1 if val != 0 else 0)
+            return ("set_ptt", 1 if val != 0 else 0, extended)
         except ValueError:
-            return ("other", None)
+            return ("other", None, extended)
 
-    return ("other", None)
+    return ("other", None, extended)
 
 
 class PttArbiter:
@@ -341,40 +341,64 @@ class PttArbiter:
             await c_writer.wait_closed()
             return
 
-        async def _forward_unknown(raw_line: bytes) -> None:
+        async def _forward_unknown(raw_line: bytes, extended: bool) -> None:
             """
             Forward non-PTT rigctld commands transparently to real rigctld.
-            Note: \\dump_state returns multiple lines ending on `done` or a
-            version-specific line count; we read until idle briefly for
-            multi-line responses, or 1 line for normal single-line replies.
+            - Extended commands (`+...`, used heavily by Hamlib 4.5+/4.6+ during
+              rig_open) always terminate with a line starting with `RPRT `.
+            - Non-extended `\\dump_state` / `\\dump_caps` return multiple lines
+              ending with `done` or a brief idle.
+            - Other non-extended commands return 1+ lines (e.g., `m` returns 2);
+              read first line immediately, then drain any extra lines ready
+              within 20 ms.
             """
             b_writer.write(raw_line)
             await b_writer.drain()
 
             text = raw_line.decode("ascii", errors="ignore").strip()
-            multiline = any(
-                text.startswith(pfx)
-                for pfx in ("\\dump_state", "+\\dump_state", "\\dump_caps", "+\\dump_caps")
-            )
-            if not multiline:
-                line = await asyncio.wait_for(b_reader.readline(), timeout=3.0)
-                if line:
+            LOG.debug("PTT client #%d forward: %r (ext=%s)", client_id, text, extended)
+            if extended:
+                while True:
+                    line = await asyncio.wait_for(b_reader.readline(), timeout=3.0)
+                    if not line:
+                        break
                     c_writer.write(line)
                     await c_writer.drain()
+                    if line.startswith(b"RPRT "):
+                        break
                 return
 
-            # Multi-line Hamlib dump: read lines until `done\n`, `RPRT `, or short idle
-            while True:
-                try:
-                    line = await asyncio.wait_for(b_reader.readline(), timeout=0.15)
-                except asyncio.TimeoutError:
-                    break
-                if not line:
-                    break
+            multiline = any(
+                text.startswith(pfx) for pfx in ("\\dump_state", "\\dump_caps")
+            )
+            if multiline:
+                while True:
+                    try:
+                        line = await asyncio.wait_for(b_reader.readline(), timeout=0.15)
+                    except asyncio.TimeoutError:
+                        break
+                    if not line:
+                        break
+                    c_writer.write(line)
+                    await c_writer.drain()
+                    if line.startswith(b"done") or line.startswith(b"RPRT "):
+                        break
+                return
+
+            line = await asyncio.wait_for(b_reader.readline(), timeout=3.0)
+            if line:
                 c_writer.write(line)
                 await c_writer.drain()
-                if line.startswith(b"done") or line.startswith(b"RPRT "):
-                    break
+                # Drain any immediate 2nd line (e.g. `m` mode+passband) without blocking
+                while True:
+                    try:
+                        extra = await asyncio.wait_for(b_reader.readline(), timeout=0.02)
+                    except asyncio.TimeoutError:
+                        break
+                    if not extra:
+                        break
+                    c_writer.write(extra)
+                    await c_writer.drain()
 
         try:
             while True:
@@ -383,23 +407,31 @@ class PttArbiter:
                     break
 
                 line_str = raw_line.decode("ascii", errors="ignore")
-                kind, val = parse_ptt_command(line_str)
+                kind, val, extended = parse_ptt_command(line_str)
 
                 if kind == "set_ptt":
                     if val == 1:
                         resp = await self.acquire_ptt(client_id, b_reader, b_writer)
                     else:
                         resp = await self.release_ptt(client_id, b_reader, b_writer)
-                    c_writer.write(resp)
+                    if extended:
+                        c_writer.write(f"set_ptt: {val}\n".encode("ascii") + resp)
+                    else:
+                        c_writer.write(resp)
                     await c_writer.drain()
                 elif kind == "get_ptt":
                     state = 1 if self.is_ptt_active else 0
-                    c_writer.write(f"{state}\n".encode("ascii"))
+                    if extended:
+                        c_writer.write(
+                            f"get_ptt:\nPTT: {state}\nRPRT 0\n".encode("ascii")
+                        )
+                    else:
+                        c_writer.write(f"{state}\n".encode("ascii"))
                     await c_writer.drain()
-                elif line_str.strip() in ("q", "\\quit"):
+                elif line_str.strip() in ("q", "\\quit", "+q", "+\\quit"):
                     break
                 else:
-                    await _forward_unknown(raw_line)
+                    await _forward_unknown(raw_line, extended)
         except (ConnectionResetError, BrokenPipeError, asyncio.IncompleteReadError):
             pass
         except Exception as exc:

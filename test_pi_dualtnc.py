@@ -56,6 +56,10 @@ class MockRigctld:
                     writer.write(f"{self.ptt}\n".encode("ascii"))
                 elif line == "\\dump_state":
                     writer.write(b"1\n1\n0\ndone\n")
+                elif line == "+\\get_powerstat":
+                    writer.write(b"get_powerstat:\nPower Status: 1\nRPRT 0\n")
+                elif line == "+\\chk_vfo":
+                    writer.write(b"chk_vfo:\nCHKVFO 0\nRPRT 0\n")
                 elif line == "f":
                     writer.write(b"145050000\n")
                 else:
@@ -122,13 +126,15 @@ class TestUnitHelpers(unittest.TestCase):
         self.assertEqual(frames, [(1, KISS_DATA, payload)])
 
     def test_parse_ptt_command(self):
-        self.assertEqual(parse_ptt_command("T 1\n"), ("set_ptt", 1))
-        self.assertEqual(parse_ptt_command("T 0\n"), ("set_ptt", 0))
-        self.assertEqual(parse_ptt_command("T VFOA 1\n"), ("set_ptt", 1))
-        self.assertEqual(parse_ptt_command("\\set_ptt 1\n"), ("set_ptt", 1))
-        self.assertEqual(parse_ptt_command("+T 0\n"), ("set_ptt", 0))
-        self.assertEqual(parse_ptt_command("t\n"), ("get_ptt", None))
-        self.assertEqual(parse_ptt_command("\\dump_state\n"), ("other", None))
+        self.assertEqual(parse_ptt_command("T 1\n"), ("set_ptt", 1, False))
+        self.assertEqual(parse_ptt_command("T 0\n"), ("set_ptt", 0, False))
+        self.assertEqual(parse_ptt_command("T VFOA 1\n"), ("set_ptt", 1, False))
+        self.assertEqual(parse_ptt_command("\\set_ptt 1\n"), ("set_ptt", 1, False))
+        self.assertEqual(parse_ptt_command("+T 0\n"), ("set_ptt", 0, True))
+        self.assertEqual(parse_ptt_command("t\n"), ("get_ptt", None, False))
+        self.assertEqual(parse_ptt_command("+t\n"), ("get_ptt", None, True))
+        self.assertEqual(parse_ptt_command("\\dump_state\n"), ("other", None, False))
+        self.assertEqual(parse_ptt_command("+\\get_powerstat\n"), ("other", None, True))
 
 
 class TestAsyncArbiterAndMux(unittest.IsolatedAsyncioTestCase):
@@ -194,6 +200,22 @@ class TestAsyncArbiterAndMux(unittest.IsolatedAsyncioTestCase):
             if ln.startswith(b"done"):
                 break
         self.assertEqual(lines, [b"1\n", b"1\n", b"0\n", b"done\n"])
+
+        # Hamlib 4.6.2 multi-line '+' extended commands must stream all lines to RPRT
+        for cmd, expected in (
+            (b"+\\get_powerstat\n", [b"get_powerstat:\n", b"Power Status: 1\n", b"RPRT 0\n"]),
+            (b"+\\chk_vfo\n", [b"chk_vfo:\n", b"CHKVFO 0\n", b"RPRT 0\n"]),
+            (b"+t\n", [b"get_ptt:\n", b"PTT: 0\n", b"RPRT 0\n"]),
+        ):
+            w1.write(cmd)
+            await w1.drain()
+            got_lines = []
+            while True:
+                ln = await asyncio.wait_for(r1.readline(), timeout=1.0)
+                got_lines.append(ln)
+                if ln.startswith(b"RPRT "):
+                    break
+            self.assertEqual(got_lines, expected)
 
         # Client 1 keys PTT
         w1.write(b"T 1\n")
