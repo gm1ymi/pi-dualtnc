@@ -23,9 +23,10 @@ For a deep dive into the system diagrams, KISS multiplexing, PTT arbitration, an
 | **Ground** | **Pin 6** (GND) | `────` | **Pin 5** (GND) | Tie shield to GND |
 
 > **DRA-45 Jumper Check**
+> * **`JU5` (Aux / Left TX to Pin 8)**: **MUST be installed!** Pin 8 is disconnected from the factory; without `JU5`, Direwolf (`R16`) transmits a dead carrier.
 > * **`H1` & `H2`**: Jumpers installed across the **center two pins** (unless FL-10 filter modules are installed).
 > * **`JU3` (COS) & `JU4` (CTCSS)**: **Remove** so squelch transitions cannot trigger CM119A HID volume-down events.
-> * **L/R Verification**: Verify `Pin 1` (`R14`) vs `Pin 8` (`R16`) Left/Right mapping on your DRA-45 board revision schematic. If reversed, swap the `ttable` rows in `config/asound.conf` instead of re-soldering.
+> * **L/R Verification**: Confirmed on DRA-45: `R14` / Pin 1 = Right (Modem73) and `R16` / Pin 8 (`JU5` on) = Left (Direwolf). If a board rev reverses L/R, swap the `ttable` rows in `config/asound.conf` instead of re-soldering.
 >
 > **FT-2600M Settings**
 > * Menu **#18 (`PCKT`) → `MIC OFF`** (mutes hand mic on rear PTT).
@@ -143,10 +144,18 @@ sudo ufw status verbose
 
 ## 4. Potentiometer Calibration (`R12`, `R14`, `R16`)
 
-1. Set ALSA playback to ~65% and capture to ~50% in `alsamixer` (select your DRA-45 with `F6`).
+1. **Disable CM119A Auto Gain Control** (removes the +20 dB mic boost that clips RX audio) and set Speaker to ~70% (`install.sh` does this automatically, or run manually):
+   ```bash
+   amixer -c Device sset 'Auto Gain Control' off
+   amixer -c Device sset Speaker 70% unmute
+   sudo alsactl store
+   ```
 2. **RX (`R12`)**: Receive a strong 1200 bd packet or open-squelch noise and adjust `R12` until Direwolf reports audio levels around **~50** and Modem73 sits cleanly in the green without clipping.
-3. **Direwolf 1200 bd TX (`R16` → FT-2600M Pin 9)**: Start `R16` **fully counter-clockwise**. Key a Direwolf calibration transmission (`direwolf -x -c /etc/direwolf-dualtnc.conf`) and slowly advance `R16` clockwise while listening on a second receiver/SDR until 1200 bd AFSK reaches ~2.5–3.0 kHz clean deviation.
-4. **Modem73 Flat TX (`R14` → FT-2600M Pin 3)**: Start `R14` low. Transmit a Modem73 test frame and advance `R14` until OFDM deviation stays cleanly linear below the FT-2600M FM limiter.
+3. **Direwolf 1200 bd TX (`R16` → DRA-45 Pin 8 with `JU5` ON → FT-2600M Pin 9)**: Start `R16` **fully counter-clockwise**. Key a 3-second Left-channel test tone (or `direwolf -x a -c /etc/direwolf-dualtnc.conf` after stopping `direwolf-dualtnc`) and slowly advance `R16` clockwise while listening on a second receiver/SDR until 1200 bd AFSK reaches ~2.5–3.0 kHz clean deviation:
+   ```bash
+   (echo "T 1"; sleep 3; echo "T 0") | nc 127.0.0.1 4532 & speaker-test -D dra45_direwolf -c 1 -r 48000 -t sine -f 1200 -l 1; wait
+   ```
+4. **Modem73 Flat TX (`R14` → DRA-45 Pin 1 → FT-2600M Pin 3)**: Start `R14` low. Test with `dra45_modem73` (or a Modem73 TX frame) and advance `R14` until OFDM deviation stays cleanly linear below the FT-2600M FM limiter.
 
 ---
 

@@ -170,7 +170,7 @@ flowchart LR
 * **Pure ALSA on Raspberry Pi OS Lite:** Using Lite avoids Desktop PipeWire/PulseAudio grabbing `hw:Device,0` exclusively, letting `dra45_dmix` + `dra45_dsnoop` share the CM119A deterministically at 48 kHz.
 * **Independent Deviation Pots:** `R16` sets Direwolf's 1200 bd deviation (~2.5–3 kHz) into Pin 9 independently of `R14` setting Modem73's linear OFDM drive into Pin 3. Because the PTT arbiter allows only one transmitter at a time, the idle channel outputs digital silence.
 * **Flat RX Sharing:** Direwolf's `MODEM 1200 1200:2200 E+` multi-slicer demodulator natively compensates for the ~+5.3 dB mark/space pre-emphasis twist present on flat discriminator RX (Pin 2), while Modem73 receives clean unfiltered discriminator audio.
-* **DRA-45 Jumpers:** `H1`/`H2` center pins must be jumpered (when no FL-10 filters are fitted), and **`JU3`/`JU4` must be removed** because CM119A COS/CTCSS pins map to USB HID volume buttons (`VOL_DN`/`VOL_UP`).
+* **DRA-45 Jumpers & Mixer:** **`JU5` must be installed** to route Aux/Left TX audio (`R16`) to DB-9 Pin 8 (it is open from the factory). `H1`/`H2` center pins must be jumpered (when no FL-10 filters are fitted), **`JU3`/`JU4` must be removed** (CM119A COS/CTCSS pins map to USB HID volume buttons), and CM119A `'Auto Gain Control'` should be set **`off`** to avoid +20 dB RX clipping.
 
 ---
 

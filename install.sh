@@ -219,6 +219,11 @@ else
     echo "Keeping existing /etc/asound.conf (re-run with --force-config to overwrite)."
 fi
 
+# Disable CM119A +20 dB Auto Gain Control boost (prevents RX clipping) and set Speaker to 70%
+amixer -c "${ALSA_CARD}" sset 'Auto Gain Control' off >/dev/null 2>&1 || true
+amixer -c "${ALSA_CARD}" sset Speaker 70% unmute >/dev/null 2>&1 || true
+alsactl store >/dev/null 2>&1 || true
+
 # ---------------------------------------------------------------------------
 # 5. Install pi_dualtnc.py and Direwolf config
 # ---------------------------------------------------------------------------
