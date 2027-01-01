@@ -302,8 +302,9 @@ Remaining steps:
        - R16: Direwolf 1200bd TX (FT-2600M Pin 9 - start fully CCW!)
        - R14: Modem73 flat TX (FT-2600M Pin 3)
 
-  3. On your separate JNOS host, install socat + jnos/jnos-kiss-bridge.service
-     pointed at TCP:${PI_IP}:8001 (creates /dev/ttyTNC), then merge one of:
+  3. On your separate JNOS host, install jnos/jnos_kiss_bridge.py +
+     jnos/jnos-kiss-bridge.service pointed at --host ${PI_IP} --port 8001
+     (creates persistent /dev/ttyTNC), then merge one of:
        - jnos/autoexec.nos.v20.snippet  (standard AX.25 v2.0)
        - jnos/autoexec.nos.v22.snippet  (AX.25 v2.2 optimized - untested)
 

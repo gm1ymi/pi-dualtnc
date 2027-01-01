@@ -2,8 +2,14 @@
 """Integration & unit tests for pi_dualtnc.py."""
 
 import asyncio
+import os
+import sys
+import tempfile
 import time
 import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "jnos"))
+from jnos_kiss_bridge import PersistentKissBridge
 
 from pi_dualtnc import (
     DualKissMultiplexer,
@@ -296,6 +302,75 @@ class TestAsyncArbiterAndMux(unittest.IsolatedAsyncioTestCase):
         await pw1.wait_closed()
         jw.close()
         await jw.wait_closed()
+
+
+class TestPersistentKissBridge(unittest.IsolatedAsyncioTestCase):
+    async def test_pty_survives_pi_server_restart(self):
+        received = []
+        connected_ev = asyncio.Event()
+        clients = []
+
+        async def _echo_handler(reader, writer):
+            clients.append(writer)
+            connected_ev.set()
+            try:
+                while True:
+                    data = await reader.read(4096)
+                    if not data:
+                        break
+                    received.append(data)
+                    writer.write(data)
+                    await writer.drain()
+            finally:
+                writer.close()
+
+        srv = await asyncio.start_server(_echo_handler, "127.0.0.1", 0)
+        port = srv.sockets[0].getsockname()[1]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            link_path = os.path.join(tmp, "ttyTNC")
+            bridge = PersistentKissBridge(
+                host="127.0.0.1",
+                port=port,
+                link_path=link_path,
+                group_name="",
+                reconnect_sec=0.1,
+            )
+            task = asyncio.create_task(bridge.run())
+            await asyncio.wait_for(connected_ev.wait(), timeout=2.0)
+
+            # Open the PTY once (simulating JNOS holding open the fd permanently)
+            jnos_fd = os.open(link_path, os.O_RDWR | os.O_NONBLOCK)
+            try:
+                # 1. Roundtrip before Pi restart
+                frame1 = kiss_encode(1, KISS_DATA, b"BEFORE-RESTART")
+                os.write(jnos_fd, frame1)
+                await asyncio.sleep(0.1)
+                self.assertEqual(os.read(jnos_fd, 4096), frame1)
+
+                # 2. Simulate Pi dropping TCP connection (e.g. pi-dualtnc restart)
+                connected_ev.clear()
+                for w in list(clients):
+                    w.close()
+                    await w.wait_closed()
+                clients.clear()
+
+                # Wait for PersistentKissBridge to reconnect automatically
+                await asyncio.wait_for(connected_ev.wait(), timeout=2.0)
+
+                # 3. Roundtrip AFTER Pi restart using the EXACT SAME jnos_fd!
+                frame2 = kiss_encode(1, KISS_DATA, b"AFTER-RESTART")
+                os.write(jnos_fd, frame2)
+                await asyncio.sleep(0.1)
+                self.assertEqual(os.read(jnos_fd, 4096), frame2)
+            finally:
+                os.close(jnos_fd)
+                bridge.stop()
+                await asyncio.wait_for(task, timeout=2.0)
+                for w in list(clients):
+                    w.close()
+                srv.close()
+                await srv.wait_closed()
 
 
 if __name__ == "__main__":

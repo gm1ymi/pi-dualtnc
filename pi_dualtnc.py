@@ -155,6 +155,7 @@ class PttArbiter:
         self._last_tx_end: float = 0.0
         self._tot_task: Optional[asyncio.Task] = None
         self._next_client_id = 1
+        self._active_clients: Set[asyncio.StreamWriter] = set()
 
         # Optional pending-TX lease for KISS gating before PTT actually asserts
         self._pending_port: Optional[int] = None
@@ -232,6 +233,13 @@ class PttArbiter:
                     self._release_locked()
         except asyncio.CancelledError:
             pass
+
+    def close_all_clients(self) -> None:
+        for w in list(self._active_clients):
+            try:
+                w.close()
+            except Exception:
+                pass
 
     def _release_locked(self) -> None:
         self._owner_id = None
@@ -316,6 +324,7 @@ class PttArbiter:
         self._next_client_id += 1
         peer = c_writer.get_extra_info("peername")
         LOG.info("PTT proxy client #%d connected from %s", client_id, peer)
+        self._active_clients.add(c_writer)
 
         try:
             b_reader, b_writer = await asyncio.open_connection(
@@ -396,6 +405,7 @@ class PttArbiter:
         except Exception as exc:
             LOG.warning("PTT client #%d error: %s", client_id, exc)
         finally:
+            self._active_clients.discard(c_writer)
             # Failsafe: always release PTT if this client died while keyed
             if self._owner_id == client_id:
                 try:
@@ -596,6 +606,11 @@ class DualKissMultiplexer:
 
     def stop(self) -> None:
         self._stop.set()
+        for w in list(self._jnos_clients):
+            try:
+                w.close()
+            except Exception:
+                pass
 
 
 async def run_daemon(args: argparse.Namespace) -> None:
@@ -666,13 +681,19 @@ async def run_daemon(args: argparse.Namespace) -> None:
     await stop_event.wait()
     LOG.info("Shutting down pi-dualtnc...")
     mux.stop()
+    ptt.close_all_clients()
     ptt_server.close()
     kiss_server.close()
     for t in bg_tasks:
         t.cancel()
     await asyncio.gather(*bg_tasks, return_exceptions=True)
-    await ptt_server.wait_closed()
-    await kiss_server.wait_closed()
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(ptt_server.wait_closed(), kiss_server.wait_closed()),
+            timeout=2.0,
+        )
+    except asyncio.TimeoutError:
+        pass
 
 
 def build_arg_parser() -> argparse.ArgumentParser:

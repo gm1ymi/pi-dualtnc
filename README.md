@@ -97,13 +97,17 @@ modem73 -A
 
 ---
 
-## 3. Separate JNOS Host Setup (`socat` PTY Bridge)
+## 3. Separate JNOS Host Setup (Persistent-PTY TCP-KISS Bridge)
 
-Use `socat` to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8001`) to a local pseudo-terminal (`/dev/ttyTNC`) on the JNOS host, then attach both ports with JNOS's classic multi-port `asy` + `kiss` drivers (avoiding the JNOS `winrpr` single-connection limitation):
+Use `jnos/jnos_kiss_bridge.py` on the JNOS host to bridge the Raspberry Pi's dual-port KISS TCP socket (`:8001`) to a **persistent** local pseudo-terminal (`/dev/ttyTNC`), then attach both ports with JNOS's classic multi-port `asy` + `kiss` drivers.
 
-1. Install `socat` on the JNOS Linux host:
+> **Why `jnos_kiss_bridge.py` instead of `socat` or `winrpr`?**
+> * `winrpr` has a single-connection limitation that breaks multi-port KISS.
+> * Plain `socat` exits and creates a **new** `/dev/pts/N` whenever the Pi restarts, leaving JNOS attached to a dead/orphaned PTY fd until JNOS is restarted. `jnos_kiss_bridge.py` keeps `/dev/ttyTNC` permanently open and reconnects TCP transparently in the background.
+
+1. Install `jnos_kiss_bridge.py` on the JNOS Linux host:
    ```bash
-   sudo apt install -y socat
+   sudo install -m 0755 jnos/jnos_kiss_bridge.py /usr/local/bin/jnos_kiss_bridge.py
    ```
 2. Edit `jnos/jnos-kiss-bridge.service` and replace `192.168.1.50` with your Raspberry Pi's IP address, then install and start it:
    ```bash

@@ -1,15 +1,18 @@
 [Unit]
-Description=JNOS Dual-Port KISS TCP-to-PTY Bridge (connects to Raspberry Pi TNC)
+Description=JNOS Persistent-PTY Dual-Port KISS Bridge (connects to Raspberry Pi TNC)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 # Replace 192.168.1.50 with your Raspberry Pi's IP address.
-# Creates /dev/ttyTNC for JNOS `attach asy ttyTNC ...` + `attach kiss ...`
-ExecStart=/usr/bin/socat -d -d PTY,link=/dev/ttyTNC,raw,echo=0,mode=0660,group=dialout TCP:192.168.1.50:8001,keepalive,keepidle=15,keepintvl=5,keepcnt=3
+# Keeps /dev/ttyTNC permanently open across Pi restarts so JNOS never loses its PTY.
+ExecStart=/usr/bin/python3 /usr/local/bin/jnos_kiss_bridge.py \
+    --host 192.168.1.50 \
+    --port 8001 \
+    --link /dev/ttyTNC
 Restart=always
-RestartSec=3
+RestartSec=2
 
 [Install]
 WantedBy=multi-user.target

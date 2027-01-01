@@ -56,8 +56,8 @@ flowchart TD
 
 ## 2. Multi-Port KISS Multiplexing & Data Flow
 
-### Why `socat` + `attach asy` + `attach kiss` (Instead of `winrpr`)
-JNOS's `winrpr` TCP-KISS driver has a single-connection limitation that prevents cleanly running multiple multiplexed KISS ports. Instead, the separate JNOS host runs `socat` (`jnos/jnos-kiss-bridge.service`) to bridge the Pi's TCP socket (`<PI_IP>:8001`) to a local pseudo-terminal (`/dev/ttyTNC`). JNOS then uses its mature multi-port `asy` + `kiss` drivers:
+### Why `jnos_kiss_bridge.py` + `attach asy` + `attach kiss` (Instead of `winrpr` or `socat`)
+JNOS's `winrpr` TCP-KISS driver has a single-connection limitation that prevents cleanly running multiple multiplexed KISS ports, while plain `socat` exits and creates a **new** `/dev/pts/N` whenever the Pi restarts—leaving JNOS attached to an orphaned PTY file descriptor. Instead, the separate JNOS host runs `jnos/jnos_kiss_bridge.py` (`jnos/jnos-kiss-bridge.service`), which keeps **one permanent raw PTY (`/dev/ttyTNC`)** open across Pi restarts while automatically reconnecting TCP (`<PI_IP>:8001`). JNOS then uses its mature multi-port `asy` + `kiss` drivers:
 
 ```text
 attach asy ttyTNC - ax25 ax1200 16384 256 115200
@@ -211,7 +211,7 @@ flowchart LR
 ```
 
 * **Backend Reconnects:** If `direwolf-dualtnc` or `modem73-dualtnc` restarts, `pi_dualtnc.py` automatically reconnects every 2 seconds without dropping the JNOS TCP session on `:8001`.
-* **JNOS Reconnects:** On the separate JNOS host, `jnos-kiss-bridge.service` runs `socat` with TCP keepalives (`keepidle=15, keepintvl=5, keepcnt=3`) and `Restart=always` so transient LAN blips recover automatically.
+* **JNOS Reconnects:** On the separate JNOS host, `jnos-kiss-bridge.service` runs `jnos_kiss_bridge.py` with TCP keepalives (`keepidle=15, keepintvl=5, keepcnt=3`), keeping `/dev/ttyTNC` permanently open so transient LAN blips or Pi restarts recover automatically without restarting JNOS.
 * **Live Operations:** Attach to Modem73's TUI without interrupting the service via `modem73 -A`, and inspect the full stack logs via:
   ```bash
   journalctl -u rigctld-dra45 -u pi-dualtnc -u direwolf-dualtnc -u modem73-dualtnc -f
