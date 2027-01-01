@@ -6,6 +6,8 @@ Dual-port KISS TNC built for a **Raspberry Pi + Masters Communications DRA-45 + 
 * **KISS Port 1 (`m73`)** → Modem73 OFDM / ROBUST / MFSK (internal `127.0.0.1:8102`; flat TX via FT-2600M Pin 3, flat RX via Pin 2)
 * **PTT & Half-Duplex Safety** → `pi_dualtnc.py` arbitrates both KISS TX queues and a `rigctld`-compatible PTT proxy (`:4532` → real `rigctld` CM119A GPIO3 on `:4533`), preventing simultaneous TX stomp or premature unkey.
 
+For a deep dive into the system diagrams, KISS multiplexing, PTT arbitration, and Option B split-TX audio design, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+
 ---
 
 ## 1. Option B Crossover Cable (DRA-45 DB-9M ↔ FT-2600M DB-9M)
