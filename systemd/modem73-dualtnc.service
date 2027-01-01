@@ -9,7 +9,9 @@ User=pi
 Group=audio
 # - Internal KISS TCP port 8102 (exposed by pi_dualtnc.py as KISS Port 1 on :8001)
 # - ALSA audio device `dra45_modem73` (Right TX -> FT-2600M Pin 3, Flat RX <- Pin 2)
-# - PTT via pi_dualtnc.py rigctld arbiter on 127.0.0.1:4532 with VHF CSMA
+# - PTT via pi_dualtnc.py rigctld arbiter on 127.0.0.1:4532
+# - --csma-mode sync is CRITICAL for unsquelched flat FM discriminator audio (Pin 2),
+#   where idle white-noise hiss (~-13 dB) exceeds threshold mode's -30 dB cutoff!
 # Attach live TUI anytime with: modem73 -A
 ExecStart=/usr/local/bin/modem73 \
     --headless \
@@ -19,8 +21,10 @@ ExecStart=/usr/local/bin/modem73 \
     -d dra45_modem73 \
     -c N0CALL \
     --rigctl 127.0.0.1:4532 \
+    --csma-mode sync \
     --csma-band vhf \
-    --frame-auto
+    --csma-preset relaxed \
+    --normal
 Restart=always
 RestartSec=3
 

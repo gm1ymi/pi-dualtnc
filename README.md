@@ -53,7 +53,7 @@ Useful installer flags:
 * `--force-config` — overwrite existing `/etc/asound.conf` and `/etc/direwolf-dualtnc.conf` (creating timestamped backups)
 * `--skip-start` — enable services without starting them immediately
 
-Modem73 is automatically configured via CLI flags in `modem73-dualtnc.service` (`--audio-backend alsa -d dra45_modem73 --rigctl 127.0.0.1:4532 --csma-band vhf --frame-auto`). You can attach the live TUI to the running service at any time without stopping it:
+Modem73 is automatically configured via CLI flags in `modem73-dualtnc.service` (`--audio-backend alsa -d dra45_modem73 --rigctl 127.0.0.1:4532 --csma-mode sync --csma-band vhf --csma-preset relaxed --normal`). Using `--csma-mode sync` is critical on unsquelched flat FM discriminator audio (FT-2600M Pin 2), because idle FM hiss (~-13 dB) otherwise trips threshold CSMA (`-30 dB`) and blocks TX. You can attach the live TUI to the running service at any time without stopping it:
 ```bash
 modem73 -A
 ```
