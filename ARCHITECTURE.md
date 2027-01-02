@@ -137,12 +137,12 @@ sequenceDiagram
 
 ---
 
-## 4. Option B Audio Architecture (Hardware Split-TX + Flat Shared RX)
+## 4. Audio Architecture (Hardware Split-TX + Flat Shared RX)
 
 ### Why Split-TX Instead of Single-Wire Flat Audio?
 * **Modem73 (OFDM)** needs **flat baseband audio** (no FM pre-emphasis tilt or mic limiter clipping) across its 2400 Hz passband to sustain higher QAM constellations.
 * **Direwolf (1200 bd Bell 202)** outputs equal-amplitude (0 dB twist) 1200/2200 Hz tones with no built-in TX pre-emphasis option; feeding flat 1200 bd AFSK into a flat modulator hurts compatibility with legacy de-emphasized hardware TNCs.
-* **Option B solves both in hardware with zero software EQ** by exploiting the DRA-45's dual independent TX amplifiers (`R16` Left, `R14` Right) and the FT-2600M's simultaneous DB-9 TX inputs (Pin 9 pre-emphasized, Pin 3 flat):
+* **Hardware split-TX solves both with zero software EQ** by exploiting the DRA-45's dual independent TX amplifiers (`R16` Left, `R14` Right) and the FT-2600M's simultaneous DB-9 TX inputs (Pin 9 pre-emphasized, Pin 3 flat):
 
 ```mermaid
 flowchart LR

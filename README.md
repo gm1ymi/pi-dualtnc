@@ -6,11 +6,11 @@ Dual-port KISS TNC built for a **Raspberry Pi + Masters Communications DRA-45 + 
 * **KISS Port 1 (`m73`)** → Modem73 OFDM / ROBUST / MFSK (internal `127.0.0.1:8102`; flat TX via FT-2600M Pin 3, flat RX via Pin 2)
 * **PTT & Half-Duplex Safety** → `pi_dualtnc.py` arbitrates both KISS TX queues and a `rigctld`-compatible PTT proxy (`:4532` → real `rigctld` CM119A GPIO3 on `:4533`), preventing simultaneous TX stomp or premature unkey.
 
-For a deep dive into the system diagrams, KISS multiplexing, PTT arbitration, and Option B split-TX audio design, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
+For a deep dive into the system diagrams, KISS multiplexing, PTT arbitration, and split-TX audio design, see **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ---
 
-## 1. Option B Crossover Cable (DRA-45 DB-9M ↔ FT-2600M DB-9M)
+## 1. Split-TX / Flat-RX Crossover Cable (DRA-45 DB-9M ↔ FT-2600M DB-9M)
 
 **Do not use a straight-through DB-9 cable.** Both jacks are female and use incompatible pinouts. Build a 5-conductor shielded **DB-9 Male to DB-9 Male** cable:
 
@@ -38,7 +38,7 @@ For a deep dive into the system diagrams, KISS multiplexing, PTT arbitration, an
 ## 2. Raspberry Pi Installation
 
 ### Automated Install (Recommended)
-Run the installer script on your Raspberry Pi to install **Direwolf**, **Hamlib (`rigctld`)**, **Modem73** (latest `.deb` release for your Pi architecture, with automatic source-build fallback), the DRA-45 `udev` rule, Option B `/etc/asound.conf`, `pi_dualtnc.py`, `/etc/direwolf-dualtnc.conf`, and all four `systemd` services:
+Run the installer script on your Raspberry Pi to install **Direwolf**, **Hamlib (`rigctld`)**, **Modem73** (latest `.deb` release for your Pi architecture, with automatic source-build fallback), the DRA-45 `udev` rule, split-TX `/etc/asound.conf`, `pi_dualtnc.py`, `/etc/direwolf-dualtnc.conf`, and all four `systemd` services:
 
 ```bash
 git clone https://github.com/gm1ymi/pi-dualtnc.git

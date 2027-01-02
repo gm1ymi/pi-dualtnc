@@ -5,7 +5,7 @@
 #   - Direwolf (1200 bd AX.25), Hamlib (rigctld), Python 3, ALSA utils
 #   - Modem73 (latest official .deb for Pi arch, with automatic source-build fallback)
 #   - DRA-45 CM119A udev rule (/etc/udev/rules.d/99-dra45.rules)
-#   - Option B split-TX + flat-RX ALSA config (/etc/asound.conf)
+#   - Split-TX + flat-RX ALSA config (/etc/asound.conf)
 #   - pi_dualtnc.py (/usr/local/bin/pi_dualtnc.py)
 #   - Direwolf config (/etc/direwolf-dualtnc.conf)
 #   - systemd services: rigctld-dra45, pi-dualtnc, direwolf-dualtnc, modem73-dualtnc
@@ -189,7 +189,7 @@ udevadm trigger
 usermod -aG audio,dialout "${TARGET_USER}"
 
 # ---------------------------------------------------------------------------
-# 4. Option B ALSA split-TX + flat-RX configuration (/etc/asound.conf)
+# 4. ALSA split-TX + flat-RX configuration (/etc/asound.conf)
 # ---------------------------------------------------------------------------
 detect_dra45_alsa_card() {
     # Look for C-Media / USB PnP Sound Device in `aplay -l`
@@ -209,7 +209,7 @@ detect_dra45_alsa_card() {
 if [[ -z "${ALSA_CARD}" ]]; then
     ALSA_CARD="$(detect_dra45_alsa_card)"
 fi
-echo "Configuring /etc/asound.conf for ALSA card '${ALSA_CARD}' (Option B split-TX)..."
+echo "Configuring /etc/asound.conf for ALSA card '${ALSA_CARD}' (split-TX / flat-RX)..."
 
 if [[ ! -f /etc/asound.conf || "${FORCE_CONFIG}" -eq 1 ]]; then
     backup_file /etc/asound.conf
