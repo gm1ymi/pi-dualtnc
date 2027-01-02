@@ -169,3 +169,7 @@ Run the local mock integration test suite on any Linux host or Raspberry Pi:
 ```bash
 python3 -m unittest discover -v
 ```
+
+## License
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
