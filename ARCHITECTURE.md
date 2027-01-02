@@ -10,9 +10,9 @@ This document explains how **pi-dualtnc** allows **Direwolf** (legacy 1200 bd Be
 flowchart TD
     subgraph JNOS["Separate JNOS Host"]
         JNOSCore["JNOS 2.0 / 2.0r<br/>Port 0: ax1200 (1200bd)<br/>Port 1: m73 (Modem73)"]
-        PTY["/dev/ttyTNC (PTY)"]
-        Socat["socat TCP Bridge<br/>(jnos-kiss-bridge.service)"]
-        JNOSCore <--> PTY <--> Socat
+        PTY["/dev/ttyTNC (Persistent PTY)"]
+        Bridge["jnos_kiss_bridge.py<br/>(jnos-kiss-bridge.service)"]
+        JNOSCore <--> PTY <--> Bridge
     end
 
     subgraph PI["Raspberry Pi (Raspberry Pi OS Lite 64-bit, Pure ALSA)"]
@@ -47,7 +47,7 @@ flowchart TD
         FT -->|"Pin 2 (9600 Flat RX) -> Pin 5 (R12)"| DRA
     end
 
-    Socat <-->|"LAN / VPN TCP :8001<br/>Multi-Port KISS Stream"| Mux
+    Bridge <-->|"LAN / VPN TCP :8001<br/>Multi-Port KISS Stream"| Mux
     Dmix <-->|"USB Audio (hw:Device,0)"| DRA
     Rigctld -->|"HID GPIO3 (/dev/dra45-ptt)"| DRA
 ```
@@ -92,7 +92,7 @@ On a simplex FM transceiver like the FT-2600M, **transmitting mutes the receiver
 
 ```mermaid
 sequenceDiagram
-    participant JNOS as JNOS (socat :8001)
+    participant JNOS as JNOS (jnos_kiss_bridge :8001)
     participant Arb as pi_dualtnc.py (Mux + PTT :4532)
     participant DW as Direwolf (:8101)
     participant M73 as Modem73 (:8102)
@@ -125,7 +125,7 @@ sequenceDiagram
    * While PTT is held by either modem—or during the post-TX turnaround guard (`--tx-guard`, default `0.30 s`)—outbound data frames for the other modem remain buffered in memory rather than being handed to the idle modem.
 2. **Layer 2 — `rigctld`-Compatible PTT Proxy (`PttArbiter` on `127.0.0.1:4532`):**
    * Both Direwolf (`PTT RIG 2 localhost:4532`) and Modem73 (`--rigctl 127.0.0.1:4532`) connect to `pi_dualtnc.py` instead of touching `/dev/dra45-ptt` directly.
-   * All non-PTT Hamlib handshake/query commands (`\dump_state`, `f`, etc.) are proxied verbatim to the real `rigctld` on `127.0.0.1:4533`, guaranteeing compatibility across Hamlib versions.
+   * All non-PTT Hamlib handshake/query commands (`\dump_state`, `\chk_vfo`, `+`-prefixed extended commands, and multi-line replies like `s` / `m`) are proxied verbatim to the real `rigctld` on `127.0.0.1:4533`, guaranteeing fast startup across Hamlib 4.5/4.6+ versions.
    * PTT commands (`T 1`, `T 0`, `t`) are intercepted by an `asyncio.Lock` tracking **per-client ownership**:
      * A non-owner's `T 0` is safely acknowledged (`RPRT 0`) without dropping hardware PTT.
      * A second client's `T 1` blocks until the active owner releases PTT and the `0.30 s` guard time elapses.
