@@ -97,7 +97,8 @@ class PersistentKissBridge:
         self.slave_fd: Optional[int] = None
         self.slave_path: Optional[str] = None
         self._tcp_writer: Optional[asyncio.StreamWriter] = None
-        self._stop = asyncio.Event()
+        self._stopped: bool = False
+        self._stop: Optional[asyncio.Event] = None
 
     def _on_pty_readable(self) -> None:
         assert self.master_fd is not None
@@ -126,7 +127,7 @@ class PersistentKissBridge:
         assert self.master_fd is not None
         view = memoryview(data)
         written = 0
-        while written < len(data) and not self._stop.is_set():
+        while written < len(data) and not self._stopped:
             try:
                 n = os.write(self.master_fd, view[written:])
                 written += n
@@ -138,13 +139,18 @@ class PersistentKissBridge:
 
     async def run(self) -> None:
         loop = asyncio.get_running_loop()
+        # Create asyncio.Event inside the active loop (required for Python 3.9)
+        self._stop = asyncio.Event()
+        if self._stopped:
+            self._stop.set()
+
         self.master_fd, self.slave_fd, self.slave_path = create_persistent_pty(
             self.link_path, self.group_name, self.mode
         )
         loop.add_reader(self.master_fd, self._on_pty_readable)
 
         try:
-            while not self._stop.is_set():
+            while not self._stopped:
                 try:
                     LOG.info("Connecting to Pi TNC at %s:%d...", self.host, self.port)
                     reader, writer = await asyncio.open_connection(self.host, self.port)
@@ -154,7 +160,7 @@ class PersistentKissBridge:
                     self._tcp_writer = writer
                     LOG.info("Connected to Pi TNC at %s:%d", self.host, self.port)
 
-                    while not self._stop.is_set():
+                    while not self._stopped:
                         chunk = await reader.read(4096)
                         if not chunk:
                             raise ConnectionError("EOF from Pi TNC")
@@ -173,7 +179,7 @@ class PersistentKissBridge:
                         except Exception:
                             pass
 
-                if not self._stop.is_set():
+                if not self._stopped:
                     try:
                         await asyncio.wait_for(self._stop.wait(), timeout=self.reconnect_sec)
                     except asyncio.TimeoutError:
@@ -194,7 +200,9 @@ class PersistentKissBridge:
             LOG.info("jnos-kiss-bridge stopped.")
 
     def stop(self) -> None:
-        self._stop.set()
+        self._stopped = True
+        if self._stop is not None:
+            self._stop.set()
         if self._tcp_writer is not None:
             try:
                 self._tcp_writer.close()
@@ -219,15 +227,14 @@ def main() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
 
-    bridge = PersistentKissBridge(
-        host=args.host,
-        port=args.port,
-        link_path=args.link,
-        group_name=args.group,
-        reconnect_sec=args.reconnect,
-    )
-
     async def _runner() -> None:
+        bridge = PersistentKissBridge(
+            host=args.host,
+            port=args.port,
+            link_path=args.link,
+            group_name=args.group,
+            reconnect_sec=args.reconnect,
+        )
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
